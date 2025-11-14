@@ -1,0 +1,10 @@
+fileFormatVersion: 2
+guid: 1620485106330a040a6acf0d17113bd3
+timeCreated: 1697614648
+AssetOrigin:
+  serializedVersion: 1
+  productId: 280821
+  packageName: Ascii
+  packageVersion: 1.4.2
+  assetPath: Assets/Ascii/Runtime/Common/Utils.cs
+  uploadId: 719431

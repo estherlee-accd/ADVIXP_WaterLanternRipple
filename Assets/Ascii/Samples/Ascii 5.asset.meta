@@ -1,0 +1,15 @@
+fileFormatVersion: 2
+guid: c650f2c4cd600774f9248c1db73ceb39
+NativeFormatImporter:
+  externalObjects: {}
+  mainObjectFileID: 11400000
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 
+AssetOrigin:
+  serializedVersion: 1
+  productId: 280821
+  packageName: Ascii
+  packageVersion: 1.4.2
+  assetPath: Assets/Ascii/Samples/Ascii 5.asset
+  uploadId: 719431

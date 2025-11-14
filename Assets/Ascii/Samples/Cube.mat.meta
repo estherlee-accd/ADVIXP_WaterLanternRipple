@@ -1,0 +1,15 @@
+fileFormatVersion: 2
+guid: b5dd0b0ee46dad946a904f81952ca190
+NativeFormatImporter:
+  externalObjects: {}
+  mainObjectFileID: 2100000
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 
+AssetOrigin:
+  serializedVersion: 1
+  productId: 280821
+  packageName: Ascii
+  packageVersion: 1.4.2
+  assetPath: Assets/Ascii/Samples/Cube.mat
+  uploadId: 719431
