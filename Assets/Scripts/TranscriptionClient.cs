@@ -1,16 +1,15 @@
 using System.Collections;
 using UnityEngine;
 using UnityEngine.Networking;
-using UnityEngine.UI;
-using System.Text;
 using TMPro;
-
 
 public class TranscriptionClient : MonoBehaviour
 {
-    [Tooltip("HTTP endpoint that accepts a multipart/form-data 'file' and returns JSON {\"transcript\":\"...\"}")]
-    public string transcriptionUrl = "https://your-server.example.com/transcribe";
-    public TextMeshProUGUI transcriptText; // or TMPro
+    [Header("OpenAI Whisper STT Settings")]
+    public string openaiApiKey = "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"; 
+    private string transcriptionUrl = "https://api.openai.com/v1/audio/transcriptions";
+
+    public TextMeshProUGUI transcriptText;
     public int timeoutSeconds = 30;
 
     public void SendWavForTranscription(byte[] wavBytes)
@@ -20,61 +19,74 @@ public class TranscriptionClient : MonoBehaviour
 
     private IEnumerator SendCoroutine(byte[] wavBytes)
     {
-        if (string.IsNullOrEmpty(transcriptionUrl))
+        if (string.IsNullOrEmpty(openaiApiKey))
         {
-            Debug.LogError("transcriptionUrl not set.");
+            Debug.LogError("OpenAI API key not set.");
             yield break;
         }
 
+        // Build Whisper POST form
         WWWForm form = new WWWForm();
-        // name "file" - change if your backend expects different key
-        form.AddBinaryData("file", wavBytes, "recording.wav", "audio/wav");
+        form.AddField("model", "whisper-1");
+        form.AddBinaryData("file", wavBytes, "audio.wav", "audio/wav");
+
+        // Log which URL and GameObject are being used so we can find serialized overrides
+        Debug.Log($"TranscriptionClient: sending transcription request to '{transcriptionUrl}' on GameObject '{gameObject.name}'");
+        if (transcriptionUrl.Contains("your-server.example.com"))
+        {
+            Debug.LogWarning("TranscriptionClient: transcriptionUrl contains placeholder 'your-server.example.com' — check Inspector, scene and prefab overrides.");
+            Debug.LogWarning(System.Environment.StackTrace);
+        }
 
         using (UnityWebRequest www = UnityWebRequest.Post(transcriptionUrl, form))
         {
             www.timeout = timeoutSeconds;
-            // If your endpoint requires authorization:
-            // www.SetRequestHeader("Authorization", "Bearer YOUR_API_KEY");
+
+            // REQUIRED for OpenAI Whisper
+            www.SetRequestHeader("Authorization", "Bearer " + openaiApiKey);
 
             yield return www.SendWebRequest();
 
             if (www.result != UnityWebRequest.Result.Success)
             {
-                Debug.LogError("Transcription request failed: " + www.error);
-                transcriptText.text = $"Error: {www.error}";
+                // Gather as much diagnostic info as we can to help track down connectivity issues
+                string responseText = "<no downloadHandler>";
+                try { responseText = www.downloadHandler != null ? www.downloadHandler.text : responseText; } catch { }
+
+                string authHeader = "<n/a>";
+                try { authHeader = www.GetRequestHeader("Authorization"); } catch { }
+
+                Debug.LogError($"Whisper request failed. Result={www.result}, Error={www.error}, ResponseCode={www.responseCode}, URL={www.url}");
+                Debug.LogError("Authorization header: " + authHeader);
+                Debug.LogError("Response body: " + responseText);
+                Debug.LogError("Internet reachability: " + Application.internetReachability);
+
+                // Surface a concise message to the UI while logging details to the console
+                transcriptText.text = $"Error: {www.error} (code: {www.responseCode})";
             }
             else
             {
-                // Expect JSON like: { "transcript": "Hello world" }
                 string json = www.downloadHandler.text;
-                // quick parse (no JSON lib)
-                string transcript = ParseTranscriptFromJson(json);
+                Debug.Log("🔍 Whisper JSON Response: " + json);
+                string transcript = ParseWhisperResponse(json);
                 transcriptText.text = transcript;
             }
         }
     }
 
-    private string ParseTranscriptFromJson(string json)
+    // Whisper response looks like: {"text":"hello world"}
+    private string ParseWhisperResponse(string json)
     {
-        // Very simple parse. Replace with JSONUtility or Newtonsoft for robustness.
-        if (string.IsNullOrEmpty(json)) return "";
-        int idx = json.IndexOf("\"transcript\"");
-        if (idx >= 0)
-        {
-            int colon = json.IndexOf(':', idx);
-            if (colon >= 0)
-            {
-                int firstQuote = json.IndexOf('"', colon + 1);
-                int secondQuote = json.IndexOf('"', firstQuote + 1);
-                int thirdQuote = json.IndexOf('"', secondQuote + 1);
-                if (firstQuote >= 0 && thirdQuote >= 0)
-                {
-                    string result = json.Substring(secondQuote + 1, thirdQuote - (secondQuote + 1));
-                    return UnityWebRequest.UnEscapeURL(result);
-                }
-            }
-        }
-        // fallback return entire json
+        int idx = json.IndexOf("\"text\"");
+        if (idx < 0) return json;
+
+        int colon = json.IndexOf(':', idx);
+        int q1 = json.IndexOf('"', colon + 1);
+        int q2 = json.IndexOf('"', q1 + 1);
+
+        if (q1 >= 0 && q2 > q1)
+            return json.Substring(q1 + 1, q2 - q1 - 1);
+
         return json;
     }
 }
